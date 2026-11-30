@@ -798,9 +798,15 @@ export function apply(ctx) {
     // Older hosts expose explicit owner registration.
     connection.register(ctx,RPC_CHANNEL,host.handle);
   }else{
-    // The new carrier admits a Peer before dispatch. VCS is local-owner only.
-    connection.rpc.handle(RPC_CHANNEL,(endpoint,payload,signal,peer)=>
-      peer?.principal?.kind==='owner'?host.handle(endpoint,payload,signal):failure('vcs/forbidden','VCS requires the local owner.'));
+    const handle=(endpoint,payload,signal,peer)=>
+      peer?.principal?.kind==='owner'?host.handle(endpoint,payload,signal):failure('vcs/forbidden','VCS requires the local owner.');
+    if(typeof connection.authorizeIndex==='function' && typeof connection.register==='function'){
+      // Pre-split authentication hosts can resolve webServer from Connection's
+      // scope during rpc.handle(). Pass the VCS scope, which injects webServer.
+      connection.register(ctx,RPC_CHANNEL,handle);
+    }else{
+      connection.rpc.handle(RPC_CHANNEL,handle);
+    }
   }
   registerAssets(ctx);
   registerDirectAssets(ctx);

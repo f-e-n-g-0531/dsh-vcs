@@ -47,14 +47,18 @@ let cookie='';
 try{
  const splitAuth=hostManifest.version==='0.2.3-alpha.2';
  const webServer={host:'127.0.0.1',protocol:'http:',register(route){assert.equal(routes.has(route.path),false);routes.set(route.path,route);return ()=>routes.delete(route.path);}};
- ctx.provide('webServer',webServer);
+ // A root provision hides missing injections in sibling plugin contexts.
+ const scopedCarrier=['0.2.2-rc.3','0.2.2-rc.5'].includes(hostManifest.version);
+ if(scopedCarrier)await ctx.plugin({name:'fixture-webserver',apply(ctx){ctx.provide('webServer',webServer);}});
+ else ctx.provide('webServer',webServer);
  ctx.provide('sessions',new Map());ctx.provide('sessionPersistence',{stat:async()=>undefined});
  const credentials=new Map();ctx.provide('credentials',{async modifyRecord(key,update){const decision=await update(credentials.get(key));if(decision?.kind==='grant')credentials.set(key,decision);else if(decision?.kind==='revoke')credentials.delete(key);return credentials.get(key);}});
  if(splitAuth){
   await ctx.plugin(connectionPlugin);
   const tokenPlugin=await import(pathToFileURL(requireHost.resolve('@deepseek-ai/dsh-host-authentication-token')));
   await ctx.plugin(tokenPlugin);
- }else await connectionPlugin.apply(ctx,{});
+ }else if(scopedCarrier)await ctx.plugin(connectionPlugin);
+ else await connectionPlugin.apply(ctx,{});
  const serve=async(route,req,res)=>{
   if(!splitAuth)return route.handler(req,res);
   const auth=route.auth??'required';
@@ -65,6 +69,15 @@ try{
  };
  const oldHost=['0.1.7-rc.2','0.2.0-rc.2'].includes(hostManifest.version),hostRoutes=oldHost?['/api']:['/api','/connect'];
  assert.deepEqual([...routes.keys()].sort(),hostRoutes,'Exact host carrier contract');
+ if(scopedCarrier){
+  // Keep the original failing path as a control for the sibling topology.
+  await assert.rejects(async()=>{
+   await ctx.plugin({name:'fixture-vcs-implicit-rpc',inject:plugin.inject,apply(ctx){
+    ctx.connection.rpc.handle('/vcs-rpc',async()=>({ok:true,value:null}));
+   }});
+  },/cannot get property "webServer" without inject/);
+  assert.deepEqual([...routes.keys()].sort(),hostRoutes);
+ }
  const fiber=await ctx.plugin(plugin);
  for(const [name,route] of routes)assert.equal(route.kind,['/vcs-rpc','/api'].includes(name)?'prefix':'exact');
  assert.deepEqual([...routes.keys()].sort(),[...hostRoutes,'/vcs-assets/editor.css','/vcs-assets/editor.js','/vcs-assets/editor.worker.js','/vcs-assets/frontend.json','/vcs-assets/interface.js','/vcs-rpc']);

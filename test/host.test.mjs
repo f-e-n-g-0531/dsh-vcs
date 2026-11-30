@@ -16,6 +16,26 @@ test('custom authenticated RPC channel and fixed asset registration are preserve
  apply({ ...ctx, effect: fn=>fn(), webServer:{register:()=>()=>{}}, connection: { register: (owner,...args) => channels.push(args), fetch: { register: route => routes.push(route) } } });
  assert.equal(channels[0][0], RPC_CHANNEL); assert.equal(typeof channels[0][1], 'function'); assert.equal(routes.length, 3);
 });
+test('principal-aware RPC uses the VCS owner for legacy auth and the public carrier for split auth', async () => {
+ for(const integratedAuth of [true,false]){
+  const calls=[];
+  const connection={
+   browserPeer:{},
+   register:(owner,channel,handle)=>calls.push({owner,channel,handle}),
+   rpc:{handle:(channel,handle)=>calls.push({channel,handle})},
+   fetch:{register(){}},
+  };
+  if(integratedAuth)connection.authorizeIndex=()=>false;
+  const owner={...ctx,sessions:{get:()=>undefined},connection,effect:fn=>fn(),webServer:{register:()=>()=>{}}};
+  apply(owner);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].owner,integratedAuth?owner:undefined);
+  assert.equal(calls[0].channel,RPC_CHANNEL);
+  const {handle}=calls[0];
+  assert.equal((await handle('vcs/repositories',{},undefined,{principal:{kind:'guest'}})).error.code,'vcs/forbidden');
+  assert.equal((await handle('vcs/repositories',{sessionId:'missing'},undefined,{principal:{kind:'owner'}})).error.code,'vcs/session-unavailable');
+ }
+});
 test('discovery grants access to a selected repository; status has no implicit fallback', async () => {
  const call = createHandler(ctx, api);
  assert.equal((await call('vcs/status', request)).error.code, 'vcs/rediscover-required');
