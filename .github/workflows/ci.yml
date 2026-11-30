@@ -46,8 +46,8 @@ jobs:
       - run: svn --version --quiet
       - run: svnadmin --version --quiet
       # Ensure esbuild and test-only dependencies remain available even if repository or runner defaults set NODE_ENV=production.
-      - run: npm ci --include=dev
-      - run: npm run build
+      # Run the package prepare build once during install; keep dependency scripts enabled.
+      - run: npm ci --include=dev --ignore-scripts=false --foreground-scripts
       - run: node scripts/run-release-tests.mjs
       - run: npm run verify:package
       - run: npm pack --ignore-scripts

@@ -327,7 +327,7 @@ async function commitDetails(repo,{commit,parentIndex=0,signal}={},includeMessag
   if(typeof commit!=='string'||!isObjectId(commit))throw new Error('Invalid commit id');
   if(!Number.isInteger(parentIndex)||parentIndex<0)throw new Error('Invalid parent index');
   signal?.throwIfAborted();
-  repo=await checkedGitRepo(repo,signal,'Commit details support Git only');
+  repo=await checkedGitRepo(repo,signal,'Commit details support Git only',undefined,false);
   const raw=await git(repo.root,['log','-z','--no-show-signature','--encoding=UTF-8','--max-count=1','--format='+HISTORY_FORMAT,commit,'--'],MAX_TEXT,{signal});
   const metadata=parseHistory(raw.toString('utf8'),1)[0];
   if(!metadata||metadata.id!==commit)throw new Error('Commit object required');
@@ -379,7 +379,7 @@ export async function getHistoricalSegment(repo, {commit,path:file,offset,line,s
 export async function getHistoricalFile(repo,{commit,path:file,signal}={}) {
  if(typeof file !== 'string' || !file || file.includes('\0')) throw Error('Invalid historical path');
  try {validateHistoricalPath(file);} catch {throw Error('Path is not part of selected commit');}
- repo = await checkedGitRepo(repo, signal, 'Historical file supports Git only');
+ repo = await checkedGitRepo(repo, signal, 'Historical file supports Git only', undefined, false);
  const entry = await historicalAccess.lookup(repo.root, {commit,path:file,signal});
  if (entry.type !== 'blob' || !['100644','100755'].includes(entry.mode)) throw Error('Historical file preview requires a regular file');
  const result = await content(() => git(repo.root, ['cat-file','blob',entry.oid], MAX_TEXT, {signal}));
@@ -388,13 +388,13 @@ export async function getHistoricalFile(repo,{commit,path:file,signal}={}) {
 }
 
 export async function getHistoricalTreePage(repo, options = {}) {
- repo = await checkedGitRepo(repo, options.signal, 'Historical tree supports Git only');
+ repo = await checkedGitRepo(repo, options.signal, 'Historical tree supports Git only', undefined, false);
  return historicalAccess.treePage(repo.root, options);
 }
 
 export async function getHistoricalTree(repo,{commit,signal}={}) {
  if(typeof commit!=='string'||!isObjectId(commit))throw new Error('Invalid commit id');
- repo=await checkedGitRepo(repo,signal,'Historical tree supports Git only');
+ repo=await checkedGitRepo(repo,signal,'Historical tree supports Git only',undefined,false);
  const type=(await git(repo.root,['cat-file','-t',commit],MAX_TEXT,{signal})).toString('utf8').trim();if(type!=='commit')throw new Error('Commit object required');
  const text=(await git(repo.root,['ls-tree','-r','-t','-z','--full-tree',commit],MAX_TEXT,{signal})).toString('utf8');
  const fields=text.split(String.fromCharCode(0));if(fields.pop()!=='')throw new Error('Truncated historical tree');
@@ -557,7 +557,7 @@ export async function listPathHistory(repo,{commit,path:file,offset=0,limit=50,f
 
 export async function getRevisionChanges(repo,{base,target,signal}={}){
   for(const oid of [base,target])if(typeof oid!=='string'||!isObjectId(oid))throw new Error('Invalid revision commit id');
-  signal?.throwIfAborted();repo=await checkedGitRepo(repo,signal,'Revision comparison supports Git only');
+  signal?.throwIfAborted();repo=await checkedGitRepo(repo,signal,'Revision comparison supports Git only',undefined,false);
   for(const oid of new Set([base,target])){
     const type=(await git(repo.root,['cat-file','-t',oid],MAX_TEXT,{signal})).toString('utf8').trim();
     if(type!=='commit')throw new Error('Commit object required');

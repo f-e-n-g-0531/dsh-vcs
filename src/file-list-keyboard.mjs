@@ -1,5 +1,8 @@
+const navigationKeys = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End', 'ArrowRight', 'ArrowLeft']);
+
 /** Handle only visible list items; focus movement never selects a file. */
 export function handleFileListKeyDown(event, node) {
+  if (!navigationKeys.has(event.key)) return;
   const items = node ? [...node.querySelectorAll('button[data-vcs-item]')] : [];
   const index = items.indexOf(event.target);
   if (index < 0) return;

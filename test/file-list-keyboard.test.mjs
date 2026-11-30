@@ -2,6 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {handleFileListKeyDown} from '../src/file-list-keyboard.mjs';
 
+test('non-navigation keys do not query the file list or prevent default', () => {
+  const node = {querySelectorAll: () => assert.fail('Unexpected list query')};
+  for (const key of ['Enter', 'Tab', 'Escape', ' ', 'a']) {
+    handleFileListKeyDown({key, preventDefault: () => assert.fail('Unexpected preventDefault')}, node);
+  }
+});
+
 test('list arrows move focus without selecting and retain edge behavior', () => {
   const focused = [], clicked = [];
   const items = [0, 1, 2].map(id => ({dataset: {}, focus: () => focused.push(id), click: () => clicked.push(id)}));

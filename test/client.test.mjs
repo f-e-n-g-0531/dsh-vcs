@@ -186,6 +186,19 @@ test('CI installs the development dependencies required by build and tests',asyn
  assert.match(workflow,/npm ci --include=dev/);
 });
 
+test('CI builds once through npm prepare before release tests and packs without scripts',async()=>{
+ const workflow=await readFile(new URL('../.github/workflows/ci.yml',import.meta.url),'utf8');
+ const manifest=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));
+ const commands=workflow.split(/\r?\n/).map(line=>line.trim());
+ const install=commands.indexOf('- run: npm ci --include=dev --ignore-scripts=false --foreground-scripts');
+ const tests=commands.indexOf('- run: node scripts/run-release-tests.mjs');
+ const pack=commands.indexOf('- run: npm pack --ignore-scripts');
+ assert.equal(manifest.scripts.prepare,'npm run build');
+ assert.equal(commands.filter(line=>line.startsWith('- run: npm ci ')).length,1);
+ assert.ok(install>=0&&install<tests&&tests<pack);
+ assert.doesNotMatch(workflow,/npm run build/);
+});
+
 test('status filters wrap without shrinking or clipping controls',async()=>{
  const css=await readFile(new URL('../src/style.css',import.meta.url),'utf8');
  assert.match(css,/\.vcs-status-filter\{[^}]*flex-wrap:wrap/);
