@@ -83,5 +83,3 @@ dsh plugin --profile web add "@feng0531/dsh-vcs@latest"
 ## 开发与更多资料
 
 [文档导航](https://github.com/f-e-n-g-0531/dsh-vcs/blob/main/docs/README.md) · [贡献指南](https://github.com/f-e-n-g-0531/dsh-vcs/blob/main/CONTRIBUTING.md) · [安全说明](https://github.com/f-e-n-g-0531/dsh-vcs/blob/main/SECURITY.md) · [维护者发布流程](https://github.com/f-e-n-g-0531/dsh-vcs/blob/main/docs/RELEASING.md)
-
-界面设计参考 [Fork](https://fork.dev/)，不代表与 Fork 官方有关联或获得背书。

@@ -2,7 +2,7 @@
 
 > 历史记录：只描述标题中的版本，不是当前安装或功能指南。首次使用请看[项目说明](<../README.md>)。
 
-用户明确要求正式发布并指定更新为 v0.3.35。真实 DSH GUI 尚未验收，此例外已写入 GitHub Release 说明，不能据此宣称整体 Fork 对齐完成。
+用户明确要求正式发布并指定更新为 v0.3.35。真实 DSH GUI 尚未验收，此例外已写入 GitHub Release 说明。
 
 - 固定源码：`6211f37fdfaf5f7d17bb220ae3dd4d7c7365f9d2`。未移动旧标签。
 - [四平台标签 CI](https://github.com/f-e-n-g-0531/dsh-vcs/actions/runs/36578557690)：Windows/Ubuntu × Node22/24 全部成功。

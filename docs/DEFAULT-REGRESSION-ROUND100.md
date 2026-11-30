@@ -8,4 +8,4 @@
 
 本轮新增settled-read预算契约3项（启动后创建未计入3348），专用与既有helper5/5通过；复核发现初版假阴性风险，用事件循环checkpoint的settlement标志和assert.rejects修正。
 
-当前默认全量未验收绿，完整Fork差距仍在。
+当前默认全量回归未通过。

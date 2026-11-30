@@ -1,6 +1,6 @@
 # 确认式暂存／取消暂存设计边界
 
-状态：候选单文件unstage已完成适配器／固定RPC／确认界面与隔离验证；stage仍在[捕获字节对象存储](<STAGE-CAPTURED-BYTES.md>)基础开发阶段，尚未开放。Fork对齐顺序见[清单](<FORK-PARITY.md>)。
+状态：候选单文件unstage已完成适配器／固定RPC／确认界面与隔离验证；stage仍在[捕获字节对象存储](<STAGE-CAPTURED-BYTES.md>)基础开发阶段，尚未开放。
 
 ## 必须解决的问题
 

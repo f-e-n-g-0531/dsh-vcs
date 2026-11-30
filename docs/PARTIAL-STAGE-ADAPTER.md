@@ -32,4 +32,4 @@ preparePartialIndexStage生成只读私有计划；selectPartialIndexStage在任
 
 覆盖SHA1／SHA256、混合换行／BOM／无末行换行、计划与选择snapshot克隆／跨操作、单位ID错配／重复、选择数组后变更、Index／HEAD／工作变化（含未选工作）、原始对象Hash、取消／未知append-only及未选其他文件暂存保持。
 
-本适配器完成不等于Fork逐行暂存完成；MM、反向部分unstage、用户RPC和确认界面另行接入。
+本适配器不包含逐行暂存；MM、反向部分unstage、用户RPC和确认界面另行接入。

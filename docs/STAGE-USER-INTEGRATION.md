@@ -16,4 +16,4 @@
 
 前端stage12＋unstage10＋branch9针对性31/31通过；独立Host／selector／客户端／请求契约聚合42/42通过；复核发现并修正中英文警告误称“预检即追加blob”，新增断言明确预检与取消预检不写对象，只有发送确认后才有append-only副作用。最终全量864/864通过，无失败／取消／跳过／todo；警告修正及新增只读预览断言后stage／unstage客户端22/22再次通过。首次selection测试误将status字段预期为M而非modified，按真实公开协议修正，生产实现未因此变更。
 
-Stage并非逐行暂存或commit闭环，完整差距见[Fork清单](<FORK-PARITY.md>)。未提交、未发布、未升级日常profile或重启DSH。
+Stage并非逐行暂存或commit闭环。未提交、未发布、未升级日常profile或重启DSH。

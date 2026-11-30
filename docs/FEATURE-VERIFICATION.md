@@ -1,6 +1,6 @@
-# Fork 对齐增量验证
+# 功能增量验证记录
 
-基于 52e9ff3（0.7.3）之后的未提交工作区修改，不是正式发布或当前 GUI 验收。完整缺口见[对齐清单](<FORK-PARITY.md>)。
+基于 52e9ff3（0.7.3）之后的未提交工作区修改，不是正式发布或当前 GUI 验收。
 
 ## 图片缩放
 
@@ -16,7 +16,7 @@
 - 保留Session／cwd授权复验、仓库访问互斥、整操作预算及2MiB命令输出上限；取消、切换范围抑制旧结果。手动刷新读取新快照。
 - 16项聚合针对性测试（9项后端／RPC、6项客户端、1项浏览器名单契约）及构建通过；集成全量623/623，无失败、取消、跳过或todo。随后补入通用请求契约名单，4/4再次通过。
 - 隔离Edge156整套React／Monaco夹具通过，报告包含reflog步骤；41文件包完整性检查与生产依赖隔离安装、stub宿主注册通过。安装包SHA-256：3e6a9e070a68a0c8bacb8c1d95e5ce61b36d2f0a6ae63d954a55a89226200efb。该包在随后README补充前生成，校验值只对应当次验证包，不作为最终发布包身份。
-- 独立只读复核未发现可确认的正确性或安全回归；这不代表完整Fork能力或所有平台验证。
+- 独立只读复核未发现可确认的正确性或安全回归；这不代表所有平台均已验证。
 
 ## 确认式写事务基础
 
@@ -135,7 +135,7 @@
 
 - 新增固定LineStage／LineUnstage入口，严格operation逐项对照source units、算法／坐标／text／terminator／ID／数量验证；每个delete／insert独立勾选，三阶段只读计划／候选与最终明确确认，六类共享pending／unknown恢复。
 - 独立静态复核未发现当前UI范围确认缺陷，首轮六类客户端聚合69/69、最终Line组件与独立文案18/18通过。实现子任务收尾失败无报告，Lead仅按当前源码与已收集验证结果验收，不以子任务状态证明完成。
-- 最终构建、隔离Edge156完整浏览器含line-selection步骤、53文件包检查和隔离安装通过；稳定源码npm默认全量1277/1277通过，无失败／取消／跳过／todo。仍是严格受限候选，commit等完整Fork能力未齐，见[逐行用户范围](<LINE-SELECTION-USER.md>)。
+- 最终构建、隔离Edge156完整浏览器含line-selection步骤、53文件包检查和隔离安装通过；稳定源码npm默认全量1277/1277通过，无失败／取消／跳过／todo。仍是严格受限候选，当时尚未接入提交，见[逐行用户范围](<LINE-SELECTION-USER.md>)。
 
 ## 纯Git tree／commit对象编码
 
@@ -514,7 +514,7 @@
 
 - 新增4例实际defaultHost SHA1／256成功与prepare后外部竞争，directcommit／HEAD／rawIndex／stageddirtyWork／objects字节及identityversion保持、tokenreplay／competitor不覆盖。专用4/4且Lead重复4/4通过，fixture unsupported gpgsign配置修正保留。
 - 当前原始npm test默认全量3272项3259通过／13失败（deadline相关），不修改默认并发或15s预算。六个失败事务golden顺序隔离6/6通过，仅属诊断证据，不替代默认全量绿，也未验证另外七项全部通过。
-- 当前全量未验收，完整Fork仍缺多项功能，见[本轮集成矩阵](<LIGHTWEIGHT-RPC-INTEGRATION-MATRIX.md>)。
+- 当前全量未验收，见[本轮集成矩阵](<LIGHTWEIGHT-RPC-INTEGRATION-MATRIX.md>)。
 
 ## 分支创建重复Git事实读取优化
 

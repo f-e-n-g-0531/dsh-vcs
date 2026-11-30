@@ -8,4 +8,4 @@
 
 原始npm test（node --test test/*.test.mjs）3272项中3259通过、13失败（925.9秒），未改默认并发或15秒生产预算。失败涉及amend／branchcreate／branchdelete／lightweight事务deadline及unknown；保留原始输出D:/TEMP/dsh-subprocess-nMCIAE/dsh-subprocess-29252-57-645fa38a76ca-stdout.log。六个失败golden按顺序隔离复验6/6通过，不能替代默认全绿或覆盖未隔离的其他七项；后续需减少重复Git读取或有证据的测试资源规划，不扩大生产超时。
 
-完整Fork仍缺实际分支／tag删除、任意起点、远端、stash写、merge／rebase与冲突编辑等，集成通过不标目标complete。
+当时仍缺实际分支／tag删除、任意起点、远端、stash写、merge／rebase与冲突编辑等。

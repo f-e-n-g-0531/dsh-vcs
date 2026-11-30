@@ -1,6 +1,6 @@
 # 只读审阅交付结论
 
-参考 [Fork](https://fork.dev/)；不提供 checkout、fetch、暂存、提交、推送、变基或冲突写入。
+本路线图不涵盖 checkout、fetch、暂存、提交、推送、变基或冲突写入。
 
 ## 已正式交付
 

@@ -34,6 +34,6 @@
 
 写操作保留严格仓库／配置／路径校验：特殊 Index、attributes／filters／hooks、签名、packed refs、linked／shared worktree 等按各入口范围保守拒绝，不宣称通用 Git 兼容。计划与预览只读，确认后可追加对象；取消／失败可能残留不可达对象或写入已生效，不自动重试、删除对象或 GC 回滚。共享 pending／unknown 门禁不是外部 Git 进程的全局锁；结果未知先显式刷新并核对 HEAD、refs、Index 和工作文件。
 
-不提供远端 fetch／pull／push、合并、变基、冲突解决或实际分支删除。历史设计差距与阶段性证据见[对齐清单](<FORK-PARITY.md>)和[增量记录](<FORK-PARITY-VERIFICATION.md>)。
+不提供远端 fetch／pull／push、合并、变基、冲突解决或实际分支删除。阶段性证据见[增量验证记录](<FEATURE-VERIFICATION.md>)。
 
 旧计划和旧版验收保留在原文件，用于追溯历史，不应据其中“未实现”直接建立重复研发项。当前宿主支持声明和实机限制见[兼容性](<COMPATIBILITY.md>)及[实机记录](<LIVE-ACCEPTANCE.md>)。

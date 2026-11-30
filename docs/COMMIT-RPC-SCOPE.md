@@ -8,7 +8,7 @@ vcs/commit-confirm仅接受sessionId、repositoryId、单次token，不能替换
 
 确认开始后中断／撤权／budget不确定均commit-outcome-unknown，可能留下对象或更新ref，须检查HEAD／Index，不重试或回滚。预览仅持readlock不写。
 
-保守范围及外部竞争限制沿内部事务，不支持initial／amend／signed／hook／packedrefs等一般Git状态。当前接通RPC不等于完整Fork或GUI已更新。
+保守范围及外部竞争限制沿内部事务，不支持initial／amend／signed／hook／packedrefs等一般Git状态。当前接通 RPC 不代表 GUI 已更新。
 
 ## 当前验证
 
