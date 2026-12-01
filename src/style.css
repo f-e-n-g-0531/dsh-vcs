@@ -169,7 +169,8 @@
 .vcs-root .vcs-dir-toggle:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .vcs-root .vcs-dir-toggle small{margin-left:auto;color:var(--dsw-alias-label-tertiary)}
 .vcs-root .vcs-detail,.vcs-root .vcs-detail-content{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
-.vcs-root .vcs-detail-content{overflow:auto}
+/* Keep the comparison divider fixed when the outer vertical scrollbar appears. */
+.vcs-root .vcs-detail-content{overflow:auto;scrollbar-gutter:stable}
 .vcs-root .vcs-detail-content>*{flex-shrink:0}
 .vcs-root .vcs-filehead{padding:10px 14px;border-bottom:1px solid var(--dsw-alias-border-l2);display:flex;gap:10px;align-items:center;min-height:44px}
 .vcs-root .vcs-filehead strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

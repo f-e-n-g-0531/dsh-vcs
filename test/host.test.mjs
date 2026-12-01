@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHandler, resolveSessionCwd, registerAssets, RPC_CHANNEL, apply } from '../index.mjs';
+import { createHandler, resolveSessionCwd, registerAssets, RPC_CHANNEL, apply, registerVcsRpc } from '../index.mjs';
+import { createSvnHost } from '../src/svn-host.mjs';
 const ctx = { sessions: { get: () => ({ header: { cwd: '/workspace' } }) }, sessionPersistence: { stat: async () => undefined } };
 const repo = { id: 'git-one', type: 'git', root: '/workspace/one', relativePath: 'one', branch: 'main' };
 const svn = { id: 'svn-two', type: 'svn', root: '/workspace/two', relativePath: 'two' };
@@ -34,6 +35,34 @@ test('principal-aware RPC uses the VCS owner for legacy auth and the public carr
   const {handle}=calls[0];
   assert.equal((await handle('vcs/repositories',{},undefined,{principal:{kind:'guest'}})).error.code,'vcs/forbidden');
   assert.equal((await handle('vcs/repositories',{sessionId:'missing'},undefined,{principal:{kind:'owner'}})).error.code,'vcs/session-unavailable');
+ }
+});
+test('both principal-aware carriers preserve owner authorization for explicit SVN cached login', async t => {
+ for (const integratedAuth of [true,false]) {
+  const address={sessionId:'s',repositoryId:svn.id};
+  let handle;
+  const connection={browserPeer:{},register:(_owner,_channel,cb)=>{handle=cb;},
+   rpc:{handle:(_channel,cb)=>{handle=cb;}}};
+  if (integratedAuth) connection.authorizeIndex=()=>false;
+  const hostCtx={...ctx,connection};
+  const host=createSvnHost(hostCtx,{...api,discoverRepositories:async()=>discovered([svn]),
+   getSvnIdentity:async()=>({root:'https://example.test/repo',
+    uuid:'12345678-1234-1234-1234-123456789abc',scope:'/',revision:'2'})},{
+   transportFormat:'dav',transport:async()=>assert.fail('Consent must not access the network'),
+   readCachedCredential:async()=>assert.fail('Consent must not read credentials'),
+  });
+  t.after(()=>host.dispose());
+  registerVcsRpc(hostCtx,host.handle);
+  const owner={principal:{kind:'owner'}},guest={principal:{kind:'guest'}};
+  const call=(method,payload=address,peer=owner)=>handle(method,payload,undefined,peer);
+  assert.equal((await call('vcs/repositories',{sessionId:address.sessionId})).ok,true);
+  const offer=await call('vcs/svn-describe');
+  assert.equal(offer.value.cachedLoginEnabled,true);
+  const approval={...address,offer:offer.value.offer,explicit:true,useCachedLogin:true};
+  assert.equal((await call('vcs/svn-describe',address,guest)).error.code,'vcs/forbidden');
+  assert.equal((await call('vcs/svn-approve',approval,guest)).error.code,'vcs/forbidden');
+  assert.equal((await call('vcs/svn-approve',{...approval,explicit:false})).ok,false);
+  assert.equal((await call('vcs/svn-approve',approval)).ok,true);
  }
 });
 test('discovery grants access to a selected repository; status has no implicit fallback', async () => {

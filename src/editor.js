@@ -123,7 +123,8 @@ export function createDiff(node, { onStats, onComputation, single = false, maxCo
       if(key) states.set(key,editor.saveViewState());
       if(states.size>100) states.delete(states.keys().next().value);
       clearTimeout(computationTimer);
-      editor.setModel(null); viewModel?.dispose(); viewModel=undefined; models.forEach(m=>m.dispose());
+      const previousViewModel=viewModel;viewModel=undefined;
+      editor.setModel(null); previousViewModel?.dispose(); models.forEach(m=>m.dispose());
       const language = languages[data.path?.split('.').pop()?.toLowerCase()] || 'plaintext';
       models = [];
       try {

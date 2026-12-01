@@ -142,6 +142,9 @@ function useEditorLifecycle({editorNode,viewer,setStats,comparison,sessionId,dis
   const [editorRetry,setEditorRetry]=useState(0),[editorReady,setEditorReady]=useState(false),[editorError,setEditorError]=useState(''),[computation,setComputation]=useState('pending');
   const [sideBySide,setSide]=useState(true),[ignoreWhitespace,setWhitespace]=useState(false),[wrap,setWrap]=useState(false);
   const releaseEditor=useRef(()=>{}),lastContent=useRef(null);
+  const [presented,setPresented]=useState(null);
+  const contentKey=comparison&&!comparison.binary
+    ?JSON.stringify([sessionId,discovery?.cwd,selected?.repositoryId,mode,selected?.id,comparison.path]):null;
   const [started,setStarted]=useState(false);
   const needsText=!!comparison&&!comparison.binary&&!reviewActive;
   useEffect(()=>{if(needsText)setStarted(true);},[needsText]);
@@ -149,23 +152,40 @@ function useEditorLifecycle({editorNode,viewer,setStats,comparison,sessionId,dis
   useEffect(()=>{if(!selected||reviewActive)setStarted(false);},[selected,reviewActive]);
   const failEditor=error=>{try{releaseEditor.current();}catch{}setEditorReady(false);setEditorError(error.message);};
   useEffect(()=>{
-    setEditorReady(false);setEditorError('');lastContent.current=null;
+    setEditorReady(false);setEditorError('');setPresented(null);lastContent.current=null;
     if(!enabled)return;
-    let disposed=false;let instance;const controller=new AbortController();
-    const release=()=>{const current=instance;instance=undefined;viewer.current=null;current?.dispose();};releaseEditor.current=release;
+    let disposed=false;let instance,presentationFrame;const controller=new AbortController();
+    const release=()=>{if(presentationFrame!==undefined)cancelAnimationFrame(presentationFrame);const current=instance;instance=undefined;viewer.current=null;current?.dispose();};releaseEditor.current=release;
     const link=document.createElement('link');link.rel='stylesheet';link.href=asset('editor.css');document.head.appendChild(link);
-    loadEditor(asset('editor.js')+'?v='+encodeURIComponent(version)+'&retry='+editorRetry,{signal:controller.signal}).then(module=>{if(disposed)return;instance=module.createDiff(editorNode.current,{onStats:setStats,onComputation:state=>{if(!disposed)setComputation(state);}});viewer.current=instance;setEditorReady(true);}).catch(e=>{if(!disposed)failEditor(e);});
+    loadEditor(asset('editor.js')+'?v='+encodeURIComponent(version)+'&retry='+editorRetry,{signal:controller.signal}).then(module=>{if(disposed)return;instance=module.createDiff(editorNode.current,{onStats:setStats,onComputation:state=>{
+       if(disposed)return;
+       setComputation(state);
+       // Do not paint the new file as unaligned text while Monaco computes its diff.
+       if(presentationFrame!==undefined)cancelAnimationFrame(presentationFrame);
+       const content=lastContent.current;
+       if(state!=='pending'&&content) {
+         // Monaco applies alignment and decorations on its own render frame.
+         presentationFrame=requestAnimationFrame(()=>{
+           presentationFrame=requestAnimationFrame(()=>{
+             if(!disposed&&lastContent.current===content)setPresented(content);
+           });
+         });
+       }
+     }});viewer.current=instance;setEditorReady(true);}).catch(e=>{if(!disposed)failEditor(e);});
     return()=>{disposed=true;controller.abort();try{release();}finally{link.remove();}};
   },[editorRetry,enabled]);
   useEffect(()=>{
     if(!editorReady||!viewer.current||reviewActive||!comparison||comparison.binary)return;
-    const key=JSON.stringify([sessionId,discovery?.cwd,selected?.repositoryId,mode,selected?.id,comparison.path]);
     const previous=lastContent.current;
-    if(previous?.key===key&&previous.left===comparison.left.text&&previous.right===comparison.right.text)return;
-    try{viewer.current.setContent(comparison,key);lastContent.current={key,left:comparison.left.text,right:comparison.right.text};}catch(error){failEditor(error);}
-  },[editorReady,comparison,sessionId,discovery,selected,mode,reviewActive]);
+    if(previous?.key===contentKey&&previous.left===comparison.left.text&&previous.right===comparison.right.text)return;
+    setPresented(null);
+    lastContent.current={key:contentKey,left:comparison.left.text,right:comparison.right.text};
+    try{viewer.current.setContent(comparison,contentKey);}catch(error){failEditor(error);}
+  },[editorReady,comparison,contentKey,reviewActive]);
   useEffect(()=>{viewer.current?.options({sideBySide,ignoreWhitespace,wrap});},[editorReady,sideBySide,ignoreWhitespace,wrap]);
-  return {setEditorRetry,editorReady,editorError,computation,sideBySide,setSide,ignoreWhitespace,setWhitespace,wrap,setWrap};
+  const contentPresented=contentKey!==null&&presented?.key===contentKey
+    &&presented.left===comparison.left.text&&presented.right===comparison.right.text;
+  return {setEditorRetry,editorReady,editorError,computation,contentPresented,sideBySide,setSide,ignoreWhitespace,setWhitespace,wrap,setWrap};
 }
 
 // File list search, status filters and tree expansion state.
@@ -289,7 +309,7 @@ function ComparisonExtras({t,comparison,selected,selectedRepository,selectedStat
   return <>
     {comparison&&selectedRepository?.type==='git'&&<ImageComparison key={JSON.stringify([sessionId,discoveryCwd,selected.repositoryId,mode,selected.id,refresh,selectedStatus])} workspace sessionId={sessionId} repositoryId={selected.repositoryId} mode={mode} id={selected.id} rpc={rpc} t={t} onRediscover={rediscover}/>}
     {selectedRepository?.type==='git'&&(large||canLoadLarge(comparison))&&<div className="vcs-notice"><span>{t('workspaceLargeScope')}</span><button onClick={onToggleLarge}>{t(large?'largeClose':'largeLoad')}</button>{large&&detailError&&<button onClick={onRetryCompare}>{t('retry')}</button>}</div>}
-    {comparison?.large&&<p role="status">{t(editorError?'largeFallback':computation==='complete'?'diffComplete':computation==='incomplete'?'diffIncomplete':'diffPending')}</p>}
+    {(comparison?.large||(comparison&&!comparison.binary&&computation==='incomplete'&&!editorError))&&<p role="status">{t(editorError?'largeFallback':computation==='complete'?'diffComplete':computation==='incomplete'?'diffIncomplete':'diffPending')}</p>}
     {comparison?.notice&&<div className="vcs-notice">{comparison.notice}</div>}
     {comparison?.submodule&&<p role="status">{t('submoduleScope')}</p>}
     {comparison?.status==='conflicted'&&selectedRepository?.type==='git'&&<ConflictStages key={JSON.stringify([sessionId,selected.repositoryId,mode,selected.id,refresh])} sessionId={sessionId} repositoryId={selected.repositoryId} mode={mode} id={selected.id} rpc={rpc} t={t} onRediscover={rediscover}/>}
@@ -307,18 +327,18 @@ function PropertyTable({t,comparison,properties,propertyNames}){
 }
 
 // Bottom toolbar: editor options, diff navigation and visible change position.
-function DetailToolbar({t,editorReady,sideBySide,setSide,ignoreWhitespace,setWhitespace,wrap,setWrap,stats,overlay,comparison,viewer,changes,selected,onSelectAdjacent}){
+function DetailToolbar({t,editorReady,sideBySide,setSide,ignoreWhitespace,setWhitespace,wrap,setWrap,stats,overlay,diffComplete,comparison,viewer,changes,selected,onSelectAdjacent}){
   const reviewPosition=changePosition(changes,selected?.id);
-  return <footer className="vcs-toolbar"><button disabled={!editorReady} aria-pressed={sideBySide} onClick={()=>setSide(!sideBySide)}>{t(sideBySide?'side':'inline')}</button><label><input type="checkbox" disabled={!editorReady} checked={ignoreWhitespace} onChange={e=>setWhitespace(e.target.checked)}/>{t('whitespace')}</label><label><input type="checkbox" disabled={!editorReady} checked={wrap} onChange={e=>setWrap(e.target.checked)}/>{t('wrap')}</label><span className="vcs-spacer"/>{editorReady&&comparison&&!comparison.binary&&!overlay&&<span>{stats.count} {t('changes')}</span>}<button disabled={!editorReady||!comparison||!!overlay} onClick={()=>viewer.current?.navigate('previous')}>{t('previous')}</button><button disabled={!editorReady||!comparison||!!overlay} onClick={()=>viewer.current?.navigate('next')}>{t('next')}</button>{reviewPosition.index>0&&<span className="vcs-review-position">{t('reviewPosition',{index:reviewPosition.index,total:reviewPosition.total})}</span>}<span className="vcs-toolbar-separator"/><button title={t('fileShortcut')} disabled={!changes.length} onClick={()=>onSelectAdjacent('previous')}>{t('previousFile')}</button><button title={t('fileShortcut')} disabled={!changes.length} onClick={()=>onSelectAdjacent('next')}>{t('nextFile')}</button></footer>;
+  return <footer className="vcs-toolbar"><button disabled={!editorReady} aria-pressed={sideBySide} onClick={()=>setSide(!sideBySide)}>{t(sideBySide?'side':'inline')}</button><label><input type="checkbox" disabled={!editorReady} checked={ignoreWhitespace} onChange={e=>setWhitespace(e.target.checked)}/>{t('whitespace')}</label><label><input type="checkbox" disabled={!editorReady} checked={wrap} onChange={e=>setWrap(e.target.checked)}/>{t('wrap')}</label><span className="vcs-spacer"/>{editorReady&&diffComplete&&comparison&&!comparison.binary&&!overlay&&<span>{stats.count} {t('changes')}</span>}<button disabled={!editorReady||!diffComplete||!comparison||!!overlay} onClick={()=>viewer.current?.navigate('previous')}>{t('previous')}</button><button disabled={!editorReady||!diffComplete||!comparison||!!overlay} onClick={()=>viewer.current?.navigate('next')}>{t('next')}</button>{reviewPosition.index>0&&<span className="vcs-review-position">{t('reviewPosition',{index:reviewPosition.index,total:reviewPosition.total})}</span>}<span className="vcs-toolbar-separator"/><button title={t('fileShortcut')} disabled={!changes.length} onClick={()=>onSelectAdjacent('previous')}>{t('previousFile')}</button><button title={t('fileShortcut')} disabled={!changes.length} onClick={()=>onSelectAdjacent('next')}>{t('nextFile')}</button></footer>;
 }
 
 // Detail pane: file head, comparison context/panels, tabs, diff surface, properties and toolbar.
-function DetailPane({t,comparison,selected,selectedRepository,selectedStatus,sessionId,mode,discoveryCwd,refresh,rpc,rediscover,large,selectionKey,loading,detailError,compareError,error,busy,chosen,repositoryCount,editorNode,editorReady,editorError,computation,tab,setTab,stats,onRetryEditor,onRetryCompare,onRescan,onToggleLarge,sideBySide,setSide,ignoreWhitespace,setWhitespace,wrap,setWrap,viewer,changes,onSelectAdjacent,onCopyError,focused,onToggleFocus}){
+function DetailPane({t,comparison,selected,selectedRepository,selectedStatus,sessionId,mode,discoveryCwd,refresh,rpc,rediscover,large,selectionKey,loading,detailError,compareError,error,busy,chosen,repositoryCount,editorNode,editorReady,contentPresented,editorError,computation,tab,setTab,stats,onRetryEditor,onRetryCompare,onRescan,onToggleLarge,sideBySide,setSide,ignoreWhitespace,setWhitespace,wrap,setWrap,viewer,changes,onSelectAdjacent,onCopyError,focused,onToggleFocus}){
   const properties=comparison?.properties;
   const propertyNames=properties?[...new Set([...Object.keys(properties.left||{}),...Object.keys(properties.right||{})])].filter(k=>properties.left?.[k]!==properties.right?.[k]):[];
   const binarySummary=comparison?.binary?[comparison.left.label,comparison.right.label].filter(Boolean).join(' ↔ '):'';
-  const overlay=detailError||(loading?t('loading'):!sessionId?t('noSession'):busy&&!chosen?t('loading'):error?error:!repositoryCount?t('noRepo'):!chosen?t('pick'):comparison?.binary?t('binary')+(binarySummary?' '+t('binaryComparison',{files:binarySummary}):''):!comparison?t('pick'):!editorReady&&!editorError?t('loading'):'');
-  return <main className="vcs-detail"><DetailHeader t={t} comparison={comparison} chosen={chosen} selectedRepository={selectedRepository} editorReady={editorReady} stats={stats} onCopyError={onCopyError} focused={focused} onToggleFocus={onToggleFocus}/>
+  const overlay=detailError||(loading?t('loading'):!sessionId?t('noSession'):busy&&!chosen?t('loading'):error?error:!repositoryCount?t('noRepo'):!chosen?t('pick'):comparison?.binary?t('binary')+(binarySummary?' '+t('binaryComparison',{files:binarySummary}):''):!comparison?t('pick'):(!editorReady||!contentPresented)&&!editorError?t('loading'):'');
+  return <main className="vcs-detail"><DetailHeader t={t} comparison={comparison} chosen={chosen} selectedRepository={selectedRepository} editorReady={editorReady&&contentPresented&&computation==='complete'} stats={stats} onCopyError={onCopyError} focused={focused} onToggleFocus={onToggleFocus}/>
     <div className="vcs-detail-content">
     {comparison&&!comparison.binary&&editorError&&<div className="vcs-notice" role="status">{t('fallback')} <button onClick={onRetryEditor}>{t('retry')}</button><details><summary>{t('diagnostics')}</summary>{editorError}</details></div>}
     <ComparisonContext t={t} comparison={comparison}/>
@@ -328,7 +348,7 @@ function DetailPane({t,comparison,selected,selectedRepository,selectedStatus,ses
     <EditorBox t={t} comparison={comparison} editorNode={editorNode} editorError={editorError} overlay={overlay} tab={tab} error={error} detailError={detailError} compareError={compareError} onRetryEditor={onRetryEditor} onRetryCompare={onRetryCompare} onRescan={onRescan}/>
     {tab==='properties'&&<PropertyTable t={t} comparison={comparison} properties={properties} propertyNames={propertyNames}/>}
     </div>
-    <DetailToolbar t={t} editorReady={editorReady} sideBySide={sideBySide} setSide={setSide} ignoreWhitespace={ignoreWhitespace} setWhitespace={setWhitespace} wrap={wrap} setWrap={setWrap} stats={stats} overlay={overlay} comparison={comparison} viewer={viewer} changes={changes} selected={selected} onSelectAdjacent={onSelectAdjacent}/>
+    <DetailToolbar t={t} editorReady={editorReady} sideBySide={sideBySide} setSide={setSide} ignoreWhitespace={ignoreWhitespace} setWhitespace={setWhitespace} wrap={wrap} setWrap={setWrap} stats={stats} overlay={overlay} diffComplete={computation==='complete'} comparison={comparison} viewer={viewer} changes={changes} selected={selected} onSelectAdjacent={onSelectAdjacent}/>
   </main>;
 }
 
@@ -390,7 +410,7 @@ export function createPage(ctx,{initialView='workspace',onViewChange}={}){
     const invalidate=()=>{abortStatus();resetComparison();};
     invalidateRef.current=invalidate; // Only read from handlers and settled promises, so the latest reset is used.
     const openReviewView=view=>{clearSelection();setReviewView(view);};
-    const {setEditorRetry,editorReady,editorError,computation,sideBySide,setSide,ignoreWhitespace,setWhitespace,wrap,setWrap}=useEditorLifecycle({editorNode,viewer,setStats,comparison,sessionId,discovery,selected,mode,reviewActive});
+    const {setEditorRetry,editorReady,contentPresented,editorError,computation,sideBySide,setSide,ignoreWhitespace,setWhitespace,wrap,setWrap}=useEditorLifecycle({editorNode,viewer,setStats,comparison,sessionId,discovery,selected,mode,reviewActive});
     const {query,setQuery,statusFilter,setStatusFilter,tree,setTree,collapsedDirectories,setCollapsedDirectories,clearFilters}=useFileListState();
     const groups=useMemo(()=>groupChanges(visibleRepositories,statuses,query,statusFilter),[visibleRepositories,statuses,query,statusFilter]);
     const displayedGroups=useMemo(()=>tree?groups.map(group=>({...group,changeTree:buildChangeTree(group.changes)})):groups,[groups,tree]);
@@ -419,7 +439,7 @@ export function createPage(ctx,{initialView='workspace',onViewChange}={}){
       </div>
       {visibleRepositories.filter(repo=>repo.type==='svn'&&!reviewActive).map(repo=><React.Fragment key={JSON.stringify([sessionId,repo.id,scan,refresh])}><SvnIdentity repositoryId={repo.id} {...{sessionId,rpc,t}} onRediscover={rediscover}/></React.Fragment>)}
       <ReviewPanels sessionId={sessionId} repositoryId={repositoryId} svnWorkingCopy={svnSelected?visibleRepositories[0]?.root:undefined} historyRefresh={historyRefresh} scan={scan} rpc={rpc} t={t} rediscover={rediscover} historyActive={historyActive} stashActive={stashActive} reflogActive={reflogActive} grepActive={grepActive} revisionActive={revisionActive} svnSelected={svnSelected} gitSelected={gitSelected}/>
-      <div className="vcs-body" hidden={reviewActive} aria-label={t('workspaceView')}><FileBrowser t={t} localeRevision={localeRevision} sessionId={sessionId} scanning={scanning} error={error} groups={displayedGroups} statuses={statuses} query={query} statusFilter={statusFilter} statusCounts={statusCounts} changes={changes} tree={tree} collapsedDirectories={collapsedDirectories} selected={selected} mode={mode} searchNode={searchNode} fileListNode={fileListNode} chosen={chosen} onQuery={setQuery} onStatusFilter={setStatusFilter} onClearFilters={clearFilters} onToggleTree={()=>setTree(!tree)} onExpandAll={()=>setTreeExpanded(true)} onCollapseAll={()=>setTreeExpanded(false)} onRevealSelected={revealSelected} onSelect={selectFile} onToggleDirectory={toggleDirectory} onRescan={rescan}/><DetailPane t={t} comparison={comparison} selected={selected} selectedRepository={selectedRepository} selectedStatus={selectedStatus} sessionId={sessionId} mode={mode} discoveryCwd={discovery?.cwd} refresh={refresh} rpc={rpc} rediscover={rediscover} large={large} selectionKey={selectionKey} loading={loading} detailError={detailError} compareError={compareError} error={error} busy={busy} chosen={chosen} repositoryCount={repositories.length} editorNode={editorNode} editorReady={editorReady} editorError={editorError} computation={computation} tab={tab} setTab={setTab} stats={stats} onRetryEditor={()=>setEditorRetry(x=>x+1)} onRetryCompare={retryCompare} onRescan={rescan} onToggleLarge={toggleLarge} sideBySide={sideBySide} setSide={setSide} ignoreWhitespace={ignoreWhitespace} setWhitespace={setWhitespace} wrap={wrap} setWrap={setWrap} viewer={viewer} changes={changes} onSelectAdjacent={selectAdjacent} onCopyError={setDetailError} focused={workspaceFocused} onToggleFocus={setFocusWorkspace}/></div>
+      <div className="vcs-body" hidden={reviewActive} aria-label={t('workspaceView')}><FileBrowser t={t} localeRevision={localeRevision} sessionId={sessionId} scanning={scanning} error={error} groups={displayedGroups} statuses={statuses} query={query} statusFilter={statusFilter} statusCounts={statusCounts} changes={changes} tree={tree} collapsedDirectories={collapsedDirectories} selected={selected} mode={mode} searchNode={searchNode} fileListNode={fileListNode} chosen={chosen} onQuery={setQuery} onStatusFilter={setStatusFilter} onClearFilters={clearFilters} onToggleTree={()=>setTree(!tree)} onExpandAll={()=>setTreeExpanded(true)} onCollapseAll={()=>setTreeExpanded(false)} onRevealSelected={revealSelected} onSelect={selectFile} onToggleDirectory={toggleDirectory} onRescan={rescan}/><DetailPane t={t} comparison={comparison} selected={selected} selectedRepository={selectedRepository} selectedStatus={selectedStatus} sessionId={sessionId} mode={mode} discoveryCwd={discovery?.cwd} refresh={refresh} rpc={rpc} rediscover={rediscover} large={large} selectionKey={selectionKey} loading={loading} detailError={detailError} compareError={compareError} error={error} busy={busy} chosen={chosen} repositoryCount={repositories.length} editorNode={editorNode} editorReady={editorReady} contentPresented={contentPresented} editorError={editorError} computation={computation} tab={tab} setTab={setTab} stats={stats} onRetryEditor={()=>setEditorRetry(x=>x+1)} onRetryCompare={retryCompare} onRescan={rescan} onToggleLarge={toggleLarge} sideBySide={sideBySide} setSide={setSide} ignoreWhitespace={ignoreWhitespace} setWhitespace={setWhitespace} wrap={wrap} setWrap={setWrap} viewer={viewer} changes={changes} onSelectAdjacent={selectAdjacent} onCopyError={setDetailError} focused={workspaceFocused} onToggleFocus={setFocusWorkspace}/></div>
     </section>;
   }
   return Page;

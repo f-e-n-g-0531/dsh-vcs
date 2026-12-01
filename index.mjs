@@ -790,16 +790,14 @@ export function registerDirectAssets(ctx, load = filename => readFile(new URL('.
   }));
 }
 
-export function apply(ctx) {
-  const host=createSvnHttpsHost(ctx,adapter);
-  ctx.effect(()=>()=>{ host.dispose(); adapter.clearHistoricalCache?.(); });
+export function registerVcsRpc(ctx, handleHost) {
   const connection=ctx.connection;
   if(!('browserPeer' in connection)){
     // Older hosts expose explicit owner registration.
-    connection.register(ctx,RPC_CHANNEL,host.handle);
+    connection.register(ctx,RPC_CHANNEL,handleHost);
   }else{
     const handle=(endpoint,payload,signal,peer)=>
-      peer?.principal?.kind==='owner'?host.handle(endpoint,payload,signal):failure('vcs/forbidden','VCS requires the local owner.');
+      peer?.principal?.kind==='owner'?handleHost(endpoint,payload,signal,peer):failure('vcs/forbidden','VCS requires the local owner.');
     if(typeof connection.authorizeIndex==='function' && typeof connection.register==='function'){
       // Pre-split authentication hosts can resolve webServer from Connection's
       // scope during rpc.handle(). Pass the VCS scope, which injects webServer.
@@ -808,6 +806,12 @@ export function apply(ctx) {
       connection.rpc.handle(RPC_CHANNEL,handle);
     }
   }
+}
+
+export function apply(ctx) {
+  const host=createSvnHttpsHost(ctx,adapter);
+  ctx.effect(()=>()=>{ host.dispose(); adapter.clearHistoricalCache?.(); });
+  registerVcsRpc(ctx,host.handle);
   registerAssets(ctx);
   registerDirectAssets(ctx);
   registerFrontendAssets(ctx,{running:runningFrontend});
