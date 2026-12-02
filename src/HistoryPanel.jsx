@@ -80,7 +80,7 @@ function ScopedHistoryPanel({sessionId,repositoryId,rpc,t,onRediscover,showSearc
  const matchingLocation=opened&&(opened.coordinate.kind==='line'||(opened.coordinate.parentIndex===selection.parentIndex&&(opened.coordinate.path??null)===selection.path));
  return <section className="vcs-history vcs-history-browser" aria-label={t('history')} aria-busy={busy}>
  <div className="vcs-history-list"><p>{t('historyListOnly')}</p>{references!==null&&<p>{t('historyRefsScope')}</p>}
- <details className="vcs-help"><summary>{t('reviewLocationPaste')}</summary>
+ <details className="vcs-history-location"><summary>{t('reviewLocationPaste')}</summary>
  <p id="vcs-review-location-scope">{t('reviewLocationScope')}</p>
  <form aria-label={t('reviewLocationPaste')} onSubmit={openLocation}>
  <label>{t('reviewLocationInput')} <input type="text" aria-invalid={!!pasteFailed} aria-describedby={pasteStatus?"vcs-review-location-scope vcs-review-location-status":"vcs-review-location-scope"} autoComplete="off" spellCheck={false} value={paste} maxLength={MAX_REVIEW_COORDINATE_LENGTH}

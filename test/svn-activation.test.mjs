@@ -24,6 +24,11 @@ test('production registration blocks retained transactions before repository loo
         assert.equal((await handler(endpoint, payload)).error.code, 'vcs/not-found', endpoint);
       }
     }
+    for (const endpoint of ['vcs/branches', 'vcs/branch-switch-prepare', 'vcs/branch-switch-confirm', 'vcs/runtime-info', 'vcs/check-update']) {
+      const result = await handler(endpoint, payload);
+      assert.equal(result.error.code, 'vcs/not-found', endpoint);
+      assert.equal(result.error.message, 'This VCS feature has been removed.', endpoint);
+    }
     assert.equal((await handler('vcs/future-unknown-operation', payload)).error.code, 'vcs/not-found');
     assert.equal(lookups, 0);
     for (const endpoint of ['vcs/status', 'vcs/history', 'vcs/svn-describe']) {

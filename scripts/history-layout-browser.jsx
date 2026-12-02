@@ -2,6 +2,7 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import HistoryPanel from '../src/HistoryPanel.jsx';
+import {encodeReviewCoordinate} from '../src/review-location.mjs';
 import css from '../src/style.css';
 import dictionaries from '../src/locales.json';
 export async function checkHistoryLayout(){
@@ -12,7 +13,7 @@ export async function checkHistoryLayout(){
  const t=k=>dictionaries.zh[k]||k;
  const rpc=async(e)=>{
   if(e==='vcs/history')return {snapshot:id,nextOffset:null,commits:[{id,parents:[parent],subject:'整理历史面板与查询字段',author:'测试作者',date:'2026-10-12T12:00:00+08:00'}]};
-  if(e==='vcs/commit')return {id,parents:[parent],parent,subject:'整理历史面板与查询字段',author:'测试作者',date:'2026-10-12T12:00:00+08:00',changes:Array.from({length:120},(_,i)=>({id:i.toString(16).padStart(64,'0'),status:'modified',path:'src/非常长的目录名称/file-'+i+'.jsx'}))};
+  if(e==='vcs/commit')return {id,parents:[parent],parent,parentIndex:0,subject:'整理历史面板与查询字段',author:'测试作者',date:'2026-10-12T12:00:00+08:00',changes:Array.from({length:120},(_,i)=>({id:i.toString(16).padStart(64,'0'),status:'modified',path:'src/非常长的目录名称/file-'+i+'.jsx'}))};
   if(e==='vcs/commit-compare')return {path:'selected-file.jsx',left:{label:'parent',text:Array.from({length:200},(_,i)=>'before '+i).join('\n')},right:{label:'commit',text:Array.from({length:200},(_,i)=>'after '+i).join('\n')}};
    throw Error('Unexpected layout endpoint '+e);
  };
@@ -57,5 +58,18 @@ export async function checkHistoryLayout(){
   host.querySelector('.vcs-comparison-focus').click();await wait(()=>!host.querySelector('.vcs-commit-focused'));
   if([...host.querySelectorAll('.vcs-help')].some(node=>node.open))throw Error('Help expanded by default');
   if(host.querySelector('.vcs-history-list .vcs-help'))throw Error('History query help remains outside search center');
+  const form=host.querySelector('form[aria-label="'+t('reviewLocationPaste')+'"]');
+  const location=form?.closest('details');
+  if(!location||location.open)throw Error('Shared coordinate disclosure missing or expanded by default');
+  location.querySelector('summary').click();
+  await wait(()=>location.open);
+  const input=form.querySelector('input'),open=form.querySelector('button[type=submit]');
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,encodeReviewCoordinate({kind:'commit',commit:id,parentIndex:0}));
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+  await wait(()=>!open.disabled);
+  open.click();
+  await wait(()=>form.parentElement.querySelector('[role=status]')?.textContent===t('reviewLocationOpened'));
+  const heading=host.querySelector('.vcs-history-details > h3');
+  if(!heading?.textContent.includes(t('reviewLocationCommit'))||heading.querySelector('code')?.title!==id||document.activeElement!==heading)throw Error('Shared coordinate did not open the targeted commit');
  }finally{root.unmount();host.remove();}
 }

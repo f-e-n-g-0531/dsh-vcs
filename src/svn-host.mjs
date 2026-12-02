@@ -3,6 +3,7 @@ import {createSvnRuntime} from './svn-runtime.mjs';
 import {createSvnRpc} from './svn-rpc.mjs';
 
 const REMOTE_METHODS = new Set(['describe', 'approve', 'log', 'detail', 'compare', 'trace', 'copytrace', 'revoke']);
+const REMOVED_ENDPOINTS = new Set(['vcs/branches', 'vcs/branch-switch-prepare', 'vcs/branch-switch-confirm', 'vcs/runtime-info', 'vcs/check-update']);
 
 // Production VCS exposes only review operations, not retained transaction handlers.
 const LOCAL_REVIEW_ENDPOINTS = new Set([
@@ -31,7 +32,8 @@ export function createSvnHost(ctx, api, {
     handle(endpoint, payload, signal, peer) {
       const method = typeof endpoint === 'string' && endpoint.startsWith('vcs/svn-') ? endpoint.slice(8) : '';
       if (REMOTE_METHODS.has(method)) return remote(endpoint, payload, signal, peer?.principal?.kind === 'owner');
-      if (!LOCAL_REVIEW_ENDPOINTS.has(endpoint)) return {ok:false,error:{code:'vcs/not-found',message:'Unknown VCS review endpoint.',details:{}}};
+      if (!LOCAL_REVIEW_ENDPOINTS.has(endpoint)) return {ok:false,error:{code:'vcs/not-found',
+        message:REMOVED_ENDPOINTS.has(endpoint)?'This VCS feature has been removed.':'Unknown VCS review endpoint.',details:{}}};
       return local(endpoint, payload, signal);
     },
     revokeSession: sessionId => runtime.revokeSession(sessionId),

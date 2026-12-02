@@ -70,7 +70,7 @@ node scripts/release-host-fixture.mjs pack <含node_modules和package-lock.json�
 
 工作流检出该标签，验证同标签证据，直接使用已验证的候选 tgz，不重新生成另一份包。`both` 先上传 npm，再验证公开 npm 元数据与实际下载字节，最后公开 GitHub Release；`github-only` 跳过全部 npm 步骤。两种渠道均在 GitHub 上传候选 tgz、`SHA256SUMS.txt` 和 `release-evidence.json`。
 
-仅 `both` 渠道需配置 `NPM_AUTOMATION_TOKEN`，具有该包发布权限并符合 npm 2FA 策略；`github-only` 无需该凭据。凭据只用于上传步骤；不要写进源码、发布说明或聊天。
+仅 `both` 渠道的 npm 作业使用 GitHub `npm-release` 环境，仅允许从 `main` 部署。配置 `NPM_AUTOMATION_TOKEN`，确保具备该包发布权限且符合 npm 2FA 策略；凭据只传给上传步骤。`github-only` 不进入该环境、不读取此凭据、不联系 npm。不要将凭据写入源码、发布说明或聊天。
 
 ## 4. 发布后核验
 

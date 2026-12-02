@@ -17,12 +17,17 @@ concurrency:
   group: draft-release-${{ inputs.tag }}
   cancel-in-progress: false
 jobs:
-  draft:
+  verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      contents: write
+      contents: read
       actions: read
+    outputs:
+      sha: ${{ steps.evidence.outputs.sha }}
+      filename: ${{ steps.evidence.outputs.filename }}
+      bundle-sha256: ${{ steps.fingerprint.outputs.bundle_sha256 }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
     env:
       RELEASE_TAG: ${{ inputs.tag }}
       RELEASE_CHANNEL: ${{ inputs.channel }}
@@ -84,19 +89,70 @@ jobs:
           export RELEASE_SHA="$(git rev-parse HEAD)"
           node scripts/release-preflight.mjs verify evidence
           (cd verified && sha256sum --check SHA256SUMS.txt)
-      # No npm install, npm pack, registry lookup or npm credentials on github-only.
-      - name: Configure npm credentials for explicit both channel only
-        if: inputs.channel == 'both'
+          printf 'sha=%s\n' "$RELEASE_SHA" >> "$GITHUB_OUTPUT"
+      - name: Fingerprint exact release files before transfer
+        id: fingerprint
+        env:
+          ARTIFACT: ${{ steps.evidence.outputs.filename }}
+        run: |
+          set -euo pipefail
+          # Bind the exact three files and their names to an independent job output.
+          bundle_sha256=$(sha256sum "$ARTIFACT" verified/SHA256SUMS.txt verified/release-evidence.json | sha256sum)
+          printf 'bundle_sha256=%s\n' "${bundle_sha256%% *}" >> "$GITHUB_OUTPUT"
+      - name: Upload verified release files unchanged
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-release-attempt-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            ${{ steps.evidence.outputs.filename }}
+            verified/SHA256SUMS.txt
+            verified/release-evidence.json
+
+  npm:
+    needs: verify
+    if: inputs.channel == 'both'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: npm-release
+    permissions:
+      contents: read
+    env:
+      ARTIFACT: ${{ needs.verify.outputs.filename }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.verify.outputs.artifact-id }}
+          path: verified
+          merge-multiple: true
+      - name: Verify tag commit and transferred release files
+        env:
+          VERIFIED_SHA: ${{ needs.verify.outputs.sha }}
+          BUNDLE_SHA256: ${{ needs.verify.outputs.bundle-sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" = "$VERIFIED_SHA" ]]
+          [[ "$ARTIFACT" =~ ^verified/[A-Za-z0-9][A-Za-z0-9._-]*[.]tgz$ ]]
+          # Compare against the producer job, not a checksum from the downloaded artifact.
+          bundle_sha256=$(sha256sum "$ARTIFACT" verified/SHA256SUMS.txt verified/release-evidence.json | sha256sum)
+          [[ "${bundle_sha256%% *}" = "$BUNDLE_SHA256" ]]
+      - name: Configure npm registry for explicit both channel only
         uses: actions/setup-node@v4
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org/
 
       - name: Publish exact tarball to npm
-        if: inputs.channel == 'both'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTOMATION_TOKEN }}
-          ARTIFACT: ${{ steps.evidence.outputs.filename }}
         run: |
           set -euo pipefail
           test -n "$NODE_AUTH_TOKEN" || { echo 'Missing NPM_AUTOMATION_TOKEN secret' >&2; exit 1; }
@@ -124,10 +180,7 @@ jobs:
           NODE
 
       - name: Verify public npm artifact before GitHub release
-        if: inputs.channel == 'both'
         timeout-minutes: 6
-        env:
-          ARTIFACT: ${{ steps.evidence.outputs.filename }}
         run: |
           node --input-type=module <<'NODE'
           import {readFileSync} from 'node:fs';
@@ -159,11 +212,47 @@ jobs:
           assert.ok(verified,'npm accepted upload but public artifact is not verified; do not create GitHub release or blindly republish');
           NODE
 
+  github-release:
+    needs: [verify, npm]
+    if: >-
+      ${{ !cancelled() && needs.verify.result == 'success' &&
+          ((inputs.channel == 'github-only' && needs.npm.result == 'skipped') ||
+           (inputs.channel == 'both' && needs.npm.result == 'success')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+      ARTIFACT: ${{ needs.verify.outputs.filename }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.verify.outputs.artifact-id }}
+          path: verified
+          merge-multiple: true
+      - name: Verify tag commit and transferred release files
+        env:
+          VERIFIED_SHA: ${{ needs.verify.outputs.sha }}
+          BUNDLE_SHA256: ${{ needs.verify.outputs.bundle-sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" = "$VERIFIED_SHA" ]]
+          [[ "$ARTIFACT" =~ ^verified/[A-Za-z0-9][A-Za-z0-9._-]*[.]tgz$ ]]
+          # Compare against the producer job, not a checksum from the downloaded artifact.
+          bundle_sha256=$(sha256sum "$ARTIFACT" verified/SHA256SUMS.txt verified/release-evidence.json | sha256sum)
+          [[ "${bundle_sha256%% *}" = "$BUNDLE_SHA256" ]]
       - name: Publish GitHub release after channel gates succeed
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          ARTIFACT: ${{ steps.evidence.outputs.filename }}
         run: |
           set -euo pipefail
           # Existing releases are never overwritten. npm retries require identical integrity.

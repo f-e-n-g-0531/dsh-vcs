@@ -37,9 +37,34 @@ test('old Chrome and host reports cannot authenticate a different four-way match
 });
 test('workflow only publishes verified candidate and isolates every npm action behind both channel',async()=>{
  const source=await readFile(new URL('../.github/workflows/release.yml',import.meta.url),'utf8');
- assert.ok(source.includes('default: both'));assert.ok(source.includes('node scripts/release-preflight.mjs verify evidence'));assert.ok(source.includes('steps.evidence.outputs.filename'));assert.ok(!source.includes('npm pack --'));assert.ok(!source.includes('npm ci'));
- for(const name of ['Configure npm credentials for explicit both channel only','Publish exact tarball to npm','Verify public npm artifact before GitHub release'])assert.ok(source.split('      - name: '+name)[1].split('      - ')[0].includes("if: inputs.channel == 'both'"));
- assert.ok(source.includes('(cd verified && sha256sum --check SHA256SUMS.txt)'));assert.ok(source.includes('verified/SHA256SUMS.txt verified/release-evidence.json'));
+ const [,verify,npm,github]=source.split(/^  (?:verify|npm|github-release):[ \t]*$/m);
+ assert.ok(verify&&npm&&github);
+ assert.ok(source.includes('default: both'));
+ assert.ok(!source.includes('npm pack --'));assert.ok(!source.includes('npm ci'));
+ assert.match(verify,/contents: read[\s\S]*actions: read/);
+ assert.ok(verify.includes('node scripts/release-preflight.mjs verify evidence'));
+ assert.ok(verify.includes('(cd verified && sha256sum --check SHA256SUMS.txt)'));
+ assert.ok(verify.includes('steps.evidence.outputs.filename'));
+ assert.ok(verify.includes('steps.upload.outputs.artifact-id'));
+ assert.ok(verify.includes('steps.fingerprint.outputs.bundle_sha256'));
+ assert.match(npm,/needs: verify\s+if: inputs.channel == 'both'/);
+ assert.match(npm,/environment: npm-release\s+permissions:\s+contents: read/);
+ const [,publish]=npm.split('      - name: Publish exact tarball to npm');
+ assert.ok(publish.split('      - name: ')[0].includes('secrets.NPM_AUTOMATION_TOKEN'));
+ assert.equal(source.split('secrets.NPM_AUTOMATION_TOKEN').length,2);
+ for(const job of [verify,github])assert.doesNotMatch(job,/environment:|NODE_AUTH_TOKEN|registry\.npmjs\.org|npm publish/);
+ assert.match(github,/needs: \[verify, npm\]/);
+ assert.ok(github.includes("!cancelled() && needs.verify.result == 'success' &&"));
+ assert.ok(github.includes("((inputs.channel == 'github-only' && needs.npm.result == 'skipped') ||"));
+ assert.ok(github.includes("(inputs.channel == 'both' && needs.npm.result == 'success'))"));
+ assert.match(github,/contents: write/);
+ for(const job of [npm,github]){
+  assert.match(job,/artifact-ids: \$\{\{ needs\.verify\.outputs\.artifact-id \}\}\s+path: verified\s+merge-multiple: true/);
+  assert.ok(job.includes('needs.verify.outputs.sha'));
+  assert.ok(job.includes('needs.verify.outputs.bundle-sha256'));
+  assert.ok(job.includes('[[ "${bundle_sha256%% *}" = "$BUNDLE_SHA256" ]]'));
+ }
+ assert.ok(github.includes('verified/SHA256SUMS.txt verified/release-evidence.json'));
  for(const name of ['layout','host-compat']){const yml=await readFile(new URL('../.github/workflows/'+name+'.yml',import.meta.url),'utf8');assert.ok(yml.includes('node scripts/release-preflight.mjs consume ci-evidence'));assert.ok(yml.includes('npm ci --include=dev --ignore-scripts'));assert.ok(!yml.includes('npm run build'));}
  for(const workflow of ['ci','layout','host-compat','host-fixtures','release']){const yml=await readFile(new URL('../.github/workflows/'+workflow+'.yml',import.meta.url),'utf8');assert.ok(!yml.includes('pull_request:'));if(workflow!=='ci')assert.ok(!yml.includes('  push:'));}
 });
