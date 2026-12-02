@@ -26,6 +26,7 @@ import {searchContentPage} from './src/content-search.mjs';
 import {withOperationBudget} from './src/operation-budget.mjs';
 import {settledReads} from './src/settled-reads.mjs';
 import {parseReflog, REFLOG_FORMAT, REFLOG_MAX_OUTPUT} from './src/reflog.mjs';
+import {readWorktreeRevision} from './worktree-revision.mjs';
 
 const historicalAccess = createHistoricalAccess({run:git});
 /** Host invalidates object bytes on grant replacement, expiry and plugin disposal. */
@@ -567,6 +568,19 @@ export async function getRevisionChanges(repo,{base,target,signal}={}){
   const changes=parseCommitChanges((await git(repo.root,args,MAX_TEXT,{signal})).toString('utf8'),scope);
   return {base,target,changes};
 }
+export async function getWorktreeRevisionChanges(repo,{base,signal}={}){
+  if(typeof base!=='string'||!isObjectId(base))throw Error('Invalid worktree comparison base commit id');
+  repo=await checkedGitRepo(repo,signal,'Worktree revision comparison supports Git only',undefined,false);
+  return readWorktreeRevision(repo.root,{base,signal});
+}
+
+export async function getWorktreeRevisionComparison(repo,{base,snapshot,id,signal}={}){
+  if(typeof base!=='string'||!isObjectId(base))throw Error('Invalid worktree comparison base commit id');
+  if(typeof snapshot!=='string'||!isChangeId(snapshot)||typeof id!=='string'||!isChangeId(id))throw Error('Invalid worktree comparison selection');
+  repo=await checkedGitRepo(repo,signal,'Worktree revision comparison supports Git only',undefined,false);
+  return readWorktreeRevision(repo.root,{base,snapshot,id,signal});
+}
+
 function modeFor(repo, mode) {
   if (!['all', 'staged', 'unstaged'].includes(mode)) throw new Error('Invalid comparison mode');
   if (repo.type === 'svn' && mode !== 'all') throw new Error('SVN supports only all mode');

@@ -88,6 +88,8 @@ const REQUEST_FIELDS = {
   'vcs/file-history': ['sessionId', 'repositoryId', 'commit', 'parentIndex', 'id', 'offset', 'limit', 'follow', 'since', 'until'],
   'vcs/blame': ['sessionId', 'repositoryId', 'commit', 'parentIndex', 'id', 'startLine', 'lineLimit'],
   'vcs/revision-changes': ['sessionId', 'repositoryId', 'base', 'target'],
+  'vcs/worktree-revision-changes': ['sessionId', 'repositoryId', 'base'],
+  'vcs/worktree-revision-compare': ['sessionId', 'repositoryId', 'base', 'snapshot', 'id'],
   'vcs/revision-compare': ['sessionId', 'repositoryId', 'base', 'target', 'id', 'large'],
   'vcs/revision-image': ['sessionId', 'repositoryId', 'base', 'target', 'id', 'side'],
   'vcs/tree': ['sessionId', 'repositoryId', 'commit'],
@@ -217,6 +219,10 @@ function validateRepositoryPayload(endpoint, payload) {
   validateHistoricalPath(endpoint, payload.path);
   validateImageSide(endpoint, payload.side);
   validateRevisionSelection(endpoint, payload);
+  if (endpoint === 'vcs/worktree-revision-changes' || endpoint === 'vcs/worktree-revision-compare') {
+    if (typeof payload.base !== 'string' || !isObjectId(payload.base)) throw invalid('Invalid worktree comparison base commit id.');
+    if (endpoint === 'vcs/worktree-revision-compare' && [payload.snapshot, payload.id].some(value => typeof value !== 'string' || !isChangeId(value))) throw invalid('Invalid worktree comparison selection.');
+  }
   validateSelectedChangeId(endpoint, payload);
   validateCommitSelection(endpoint, payload);
   validateLargeComparison(endpoint, payload);
@@ -430,6 +436,10 @@ async function readRepository(api, endpoint, repository, payload, {cwd, mode, si
         commit: payload.commit, parentIndex: payload.parentIndex ?? 0, id: payload.id, offset: payload.offset ?? 0, limit: payload.limit ?? 50,
         ...optionalField('follow', payload.follow), ...optionalField('since', payload.since), ...optionalField('until', payload.until), signal,
       });
+    case 'vcs/worktree-revision-changes':
+      return api.getWorktreeRevisionChanges({...repository}, {base: payload.base, signal});
+    case 'vcs/worktree-revision-compare':
+      return api.getWorktreeRevisionComparison({...repository}, {base: payload.base, snapshot: payload.snapshot, id: payload.id, signal});
     case 'vcs/revision-changes':
       return api.getRevisionChanges({...repository}, {base: payload.base, target: payload.target, signal});
     case 'vcs/revision-compare':

@@ -50,4 +50,4 @@ Windows 宿主的 DSH 拥有者可明确选择「使用 TortoiseSVN 登录状态
 
 日志界面每页 50 条。远程请求最多并行 2 项；单次请求到 15 秒触发取消，等待连接关闭与清理后才结束。授权与协议的实现约束见 [SVN 历史协议](<SVN-HISTORY-DESIGN.md>)。
 
-隔离 HTTPS 环境验证不代表任意 SVN 服务器都可连接，也不代表你的 DSH 已加载新版；见[实机记录](<LIVE-ACCEPTANCE.md>)。
+隔离 HTTPS 环境验证不代表任意 SVN 服务器都可连接，也不代表你的 DSH 已加载新版；见[实机记录](<LIVE-ACCEPTANCE.md>)。 Windows 登录复用的测试条件和待验收用例见[实机验收清单](<LIVE-ACCEPTANCE.md#windows-svn-登录复用待实机验收>)。

@@ -1,10 +1,10 @@
 {
   "name": "@feng0531/dsh-vcs",
-  "version": "0.10.6",
+  "version": "0.11.0",
   "private": false,
   "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
   "type": "module",
-  "description": "Git and SVN change preview and confirmed local Git index and commit operations for DSH",
+  "description": "Read-only Git and SVN change review, history and version comparison for DSH",
   "exports": {
     ".": "./index.mjs",
     "./client": "./dist/client.js",
@@ -66,6 +66,7 @@
     "image-preview.mjs",
     "text-content.mjs",
     "workspace-large-text.mjs",
+    "worktree-revision.mjs",
     "repository-path.mjs",
     "local-command.mjs",
     "src/svn-identity.mjs",

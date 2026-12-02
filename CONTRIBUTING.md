@@ -25,6 +25,7 @@ npm run test:install
 - `CHROME_BIN` 指向已安装 Chrome／Chromium，再运行 `npm run test:browser`；使用临时浏览器配置和仅监听回环地址的合成页面，不替换当前 DSH 服务。此入口验证 React／Monaco 主夹具；完整 SVN／可信键盘 CI 仍使用[浏览器工作流](<.github/workflows/layout.yml>)。
 - `npm run test:performance -- --large-bytes 65536` 生成 10,002 文件、10 次 warm 的小规模采样；省略该参数默认使用 4MiB 正文。结果写入 `test-results/performance/baseline.json`，记录环境、内容指纹、读取量及 p50／p95。
 - `npm run test:performance -- --baseline <上一份报告> --max-ratio 1.2 --strict` 显式启用相对预算。只比较相同环境与内容规模，不把不同机器或小文件数据当作通用性能承诺。
+- `node scripts/content-search-baseline.mjs 7` 采集 1 万和 10 万文件的正文搜索首屏、续页及无命中扫描。记录 Git 调用数、标准输出字节和耗时；无命中仅单次采样，可用 `--skip-empty` 跳过。测试只衡量搜索核心，不含宿主授权和正式请求截止时间。 本轮测量和未启用优化的原因见[正文搜索基准](<CONTENT-SEARCH-BENCHMARK.md>)。
 
 ## 从哪里修改
 
@@ -40,7 +41,7 @@ npm run test:install
 
 ## 不应改变的行为
 
-1. 当前页面只读，不新增正文编辑或写操作入口；历史引用不切换工作区，Stash 只查看已有内容。维护底层 Git 写操作时，遵循[架构的确认事务边界](<docs/ARCHITECTURE.md#可复用确认事务基础>)和[各操作约束](<docs/CURRENT-CAPABILITIES.md#保留的底层操作实现>)，尤其不扩大授权、不自动重试或回滚未知结果。
+1. 当前页面与正式宿主均只读，不新增正文编辑或写操作入口；历史引用不切换工作区，Stash 只查看已有内容。维护底层 Git 写操作时，遵循[架构的确认事务边界](<docs/ARCHITECTURE.md#可复用确认事务基础>)和[各操作约束](<docs/CURRENT-CAPABILITIES.md#保留的底层操作实现>)，尤其不扩大授权、不自动重试或回滚未知结果。
 2. 浏览器只能请求Session下已发现的仓库，不能指定任意磁盘路径；目录变化后重新验证权限。
 3. 保留无shell命令、输出与时间限制、链接路径检查及选中文件复核。
 4. SVN远程访问必须明确同意；不自动连接、续权或扩大范围。

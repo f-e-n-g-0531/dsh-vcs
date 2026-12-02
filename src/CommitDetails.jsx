@@ -1,16 +1,34 @@
 import React,{useState,useEffect,useRef} from 'react';
 import HistoricalTree from './HistoricalTree.jsx';
 import HistoricalFile from './HistoricalFile.jsx';
-import {reviewLocation} from './review-location.mjs';
+import {encodeReviewCoordinate,reviewLocation} from './review-location.mjs';
 import HistoryComparison from './HistoryComparison.jsx';
 import ComparisonFocus from './ComparisonFocus.jsx';
 import {filterCommitFiles,selectExactHistoryPath} from './history-filter.mjs';
+export function CopyReviewLocation({coordinate,t}){
+ const text=encodeReviewCoordinate(coordinate);
+ if(!text)return null;
+ return <ReviewLocationClipboard key={text} {...{text,t}} kind={coordinate.kind}/>;
+}
+function ReviewLocationClipboard({text,t,kind}){
+ const [status,setStatus]=useState('');
+ const copy=async()=>{
+  setStatus('');
+  try{await navigator.clipboard.writeText(text);setStatus('reviewLocationCopied');}
+  catch{setStatus('reviewLocationCopyFailed');}
+ };
+ const label=kind==='line'?'reviewLocationLine':kind==='change'?'reviewLocationChange':'reviewLocationCommit';
+ return <div><button type="button" onClick={copy}>{t('reviewLocationCopy')}</button> <span>{t(label)}</span>
+ {status&&<p role="status">{t(status)}</p>}
+ {status==='reviewLocationCopyFailed'&&<label>{t('reviewLocationInput')} <input type="text" value={text} readOnly onFocus={event=>event.target.select()}/></label>}
+ </div>;
+}
 export default function CommitDetails(props){
  return <ScopedCommitDetails key={JSON.stringify([props.sessionId,props.repositoryId,props.commit])} {...props}/>;
 }
-function ScopedCommitDetails({sessionId,repositoryId,commit,rpc,t,onRediscover,onSelectCommit,initialPath,initialLocation,onLocationChange,compactSummary=false}){
- const navigationPending=useRef(true);
- const [detailTab,setDetailTab]=useState('changes'),[copyStatus,setCopyStatus]=useState('');
+function ScopedCommitDetails({sessionId,repositoryId,commit,rpc,t,onRediscover,onSelectCommit,initialPath,initialLocation,onLocationChange,verifiedLocation,compactSummary=false}){
+ const navigationPending=useRef(!verifiedLocation);
+ const [detailTab,setDetailTab]=useState(verifiedLocation?.coordinate.kind==='commit'?'commit':'changes'),[copyStatus,setCopyStatus]=useState('');
  const copyCommit=async()=>{
   try{await navigator.clipboard.writeText(details.id);setCopyStatus('commitIdCopied');}
   catch{setCopyStatus('commitIdCopyFailed');}
@@ -18,9 +36,10 @@ function ScopedCommitDetails({sessionId,repositoryId,commit,rpc,t,onRediscover,o
  const initial=reviewLocation({...initialLocation,path:initialPath||initialLocation?.path});
  const report=patch=>onLocationChange?.(patch);
  const navigate=(id,path,options={})=>onSelectCommit?.(id,path,{returnLocation:{source:'comparison',origin:null},...options});
- const [selected,setSelected]=useState(null),[query,setQuery]=useState(initial.fileQuery),[focused,setFocused]=useState(initial.focused),[line,setLine]=useState(initial.line);
- const [parentIndex,setParentIndex]=useState(initial.parentIndex),[details,setDetails]=useState(null),[error,setError]=useState(''),[retry,setRetry]=useState(0);
+ const [selected,setSelected]=useState(verifiedLocation?.changeId??null),[query,setQuery]=useState(initial.fileQuery),[focused,setFocused]=useState(initial.focused),[line,setLine]=useState(initial.line);
+ const [parentIndex,setParentIndex]=useState(initial.parentIndex),[details,setDetails]=useState(verifiedLocation?.details??null),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  useEffect(()=>{
+  if(verifiedLocation?.details?.parentIndex===parentIndex&&!retry){setDetails(verifiedLocation.details);return;}
   const controller=new AbortController();setDetails(null);setError('');
   rpc('vcs/commit',{sessionId,repositoryId,commit,parentIndex},controller.signal).then(value=>{if(!controller.signal.aborted){setDetails(value);if(navigationPending.current){navigationPending.current=false;setSelected(selectExactHistoryPath(value.changes,initial.path));}}}).catch(e=>{if(controller.signal.aborted)return;setError(e.message);if(e.code==='vcs/rediscover-required')onRediscover();});
   return()=>controller.abort();
@@ -29,7 +48,10 @@ function ScopedCommitDetails({sessionId,repositoryId,commit,rpc,t,onRediscover,o
  if(!details)return <p role="status">{t('loading')}</p>;
  const files=filterCommitFiles(details.changes,query);
  const comparing=!!selected&&!(line&&initial.path);
- return <section className={'vcs-commit-details'+(comparing&&focused?' vcs-commit-focused':'')} aria-label={t('commitDetails')}><div className="vcs-commit-sidebar"><nav className="vcs-commit-detail-tabs" aria-label={t('commitDetails')}>{['commit','changes'].map(tab=><button key={tab} type="button" aria-pressed={detailTab===tab} onClick={()=>setDetailTab(tab)}>{t(tab==='commit'?'commitInfoTab':'commitChangesTab')}</button>)}</nav><header className="vcs-commit-summary" hidden={detailTab!=='commit'}><h3>{details.subject}</h3>{compactSummary?<div className="vcs-commit-summary-meta"><span>{details.author} · {details.date}</span><code className="vcs-commit-oid" title={details.id}>{details.id.slice(0,10)}</code><button type="button" onClick={copyCommit}>{t('copyCommitId')}</button><span role="status">{copyStatus&&t(copyStatus)}</span></div>:<><code className="vcs-commit-oid">{details.id}</code><p>{details.author} · {details.date}</p></>}
+ const selectedPath=details.changes.find(file=>file.id===selected)?.path;
+ const coordinate=line&&initial.path?{kind:'line',commit,path:initial.path,line}
+  :selectedPath?{kind:'change',commit,parentIndex,path:selectedPath}:{kind:'commit',commit,parentIndex};
+ return <section className={'vcs-commit-details'+(comparing&&focused?' vcs-commit-focused':'')} aria-label={t('commitDetails')}><div className="vcs-commit-sidebar"><nav className="vcs-commit-detail-tabs" aria-label={t('commitDetails')}>{['commit','changes'].map(tab=><button key={tab} type="button" aria-pressed={detailTab===tab} onClick={()=>setDetailTab(tab)}>{t(tab==='commit'?'commitInfoTab':'commitChangesTab')}</button>)}{compactSummary&&<CopyReviewLocation coordinate={coordinate} t={t}/>}</nav><header className="vcs-commit-summary" hidden={detailTab!=='commit'}><h3>{details.subject}</h3>{compactSummary?<div className="vcs-commit-summary-meta"><span>{details.author} · {details.date}</span><code className="vcs-commit-oid" title={details.id}>{details.id.slice(0,10)}</code><button type="button" onClick={copyCommit}>{t('copyCommitId')}</button><span role="status">{copyStatus&&t(copyStatus)}</span></div>:<><code className="vcs-commit-oid">{details.id}</code><p>{details.author} · {details.date}</p></>}
  {details.committer&&details.committer!==details.author&&<p>{t('commitCommitter')} {details.committer}{details.committerDate?` · ${details.committerDate}`:''}</p>}
  {details.signature?.signed===true&&<p><span title={t('commitSignatureUnverified')}>{t('commitSigned',{format:details.signature.format})}</span></p>}
  {details.messageTruncated&&<p role="status">{t('commitMessageLimit')}</p>}

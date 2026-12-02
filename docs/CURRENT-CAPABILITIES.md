@@ -5,8 +5,10 @@
 | 能力 | 实现 | 验证入口 | 主要边界 |
 | --- | --- | --- | --- |
 | Git／SVN 工作区与属性比较 | [适配器](<../vcs.mjs>)、[宿主](<../index.mjs>) | [真实仓库回归](<../test/vcs.test.mjs>)、[选择一致性](<../test/operation-consistency.test.mjs>) | 只读；普通／大文件独立上限；变化要求刷新，不承诺原子快照 |
+| 本地提交与当前工作树比较 | [版本界面](<../src/RevisionPanel.jsx>)、[工作树读取](<../worktree-revision.mjs>) | [真实临时仓库](<../test/worktree-revision.test.mjs>) | 受管普通文件原始字节；最多 4,000 路径／64 MiB 扫描、每侧 2 MiB 预览；文件预览会重新核对清单，检测到变化时须刷新；非原子快照 |
 | 请求取消与整操作预算 | [预算](<../src/operation-budget.mjs>)、[命令](<../local-command.mjs>) | [预算测试](<../test/operation-budget.test.mjs>)、[命令测试](<../test/local-command.test.mjs>) | 默认 15 秒共享截止时间；等待进程清理，不承诺即时结束 |
 | 历史、提交图、引用与 A/B | [历史页](<../src/HistoryPanel.jsx>) | [历史窗口](<../test/history-window.test.mjs>)、[浏览器聚合](<../scripts/monaco-fixture.mjs>) | 固定提交快照，有界窗口；远程跟踪引用只是本地缓存，不 fetch |
+| 固定 Git 审阅位置 | [坐标协议](<../src/review-location.mjs>) | [复制与打开](<../test/review-location-client.test.mjs>) | 版本化文本；在接收方选定的仓库中复验提交、父提交、路径或确切 UTF-8 行；不传正文，不联网，不回退 |
 | 文件历史、Blame 与返回 | [导航位置](<../src/review-location.mjs>)、[文件分页](<../src/history-pages.mjs>) | [返回闭环](<../scripts/review-context-browser.jsx>)、[原有返回](<../scripts/history-back-navigation-browser.jsx>) | 有界导航，不自动追踪复制／合并／歧义来源 |
 | 内容搜索及命中行定位 | [搜索页](<../src/GrepPanel.jsx>)、[分页](<../src/content-search.mjs>) | [固定快照跳转](<../scripts/search-navigation-browser.jsx>) | 固定查询开始时的 HEAD；每页最多 100 条／1 MiB 结果，扫描最多 64 个文件／16 MiB；超过 16 MiB 的文件跳过并提示，不含二进制或未提交改动；空页可能还有下一页 |
 | 大仓库文件与目录 | [定点读取及缓存](<../src/historical-access.mjs>)、[目录页](<../src/HistoricalTree.jsx>) | [历史读取](<../test/historical-access.test.mjs>)、[目录交互](<../scripts/history-tree-pages-browser.jsx>) | 单目录最多 10 万项／16MiB 输出；每页最多 100；旧整树 API 上限不变 |
@@ -19,7 +21,7 @@
 
 ### 保留的底层操作实现
 
-当前页面不提供下表所列操作的入口，但保留底层实现与协议。独立组件通过测试不代表正式页面开放相应操作。
+当前页面不提供下表所列操作的入口。正式宿主只公开审阅接口，不调度变更 Index、提交、分支或标签的事务；底层实现与协议保留供独立验证。只读的最近提交读取与分支删除评估不是写入授权。
 
 | 能力 | 实现与验证入口 | 主要边界 |
 | --- | --- | --- |
