@@ -72,11 +72,14 @@ node scripts/release-host-fixture.mjs pack <含node_modules和package-lock.json�
 
 仅 `both` 渠道的 npm 作业使用 GitHub `npm-release` 环境，仅允许从 `main` 部署。配置 `NPM_AUTOMATION_TOKEN`，确保具备该包发布权限且符合 npm 2FA 策略；凭据只传给上传步骤。`github-only` 不进入该环境、不读取此凭据、不联系 npm。不要将凭据写入源码、发布说明或聊天。
 
+GitHub Release 作业使用独立的 `dsh-vcs-release` 环境；预检不进入任何发布环境。现有审批和保护不得绕过或修改。若 `both` 的 npm 已成功而 GitHub 作业失败，核对公开 npm 包与原运行的 `verified-release-attempt-*` 工件相同后，仅重跑原运行中失败的 GitHub 作业，不重跑 npm、预检或派发新运行。原工件不可用或已有发行不匹配时停止。
+
 ## 4. 发布后核验
 
 - `both`：npm 版本与 latest 正确，实际 tarball 可下载；`github-only` 不修改或要求 npm。
 - GitHub Release 非草稿、非预发布，附件可下载。
 - 本次授权渠道的实际包与四候选的字节大小和 SHA-256 一致。下载 tgz 与 `SHA256SUMS.txt` 到同一目录；校验文件使用包文件名，不包含 runner 的 `verified/` 前缀，可在下载目录直接执行 `sha256sum --check SHA256SUMS.txt`。
+- 从原联合发布运行下载 `verified-release-attempt-*` 工件中的候选 tgz，与 npm 和 GitHub 实际下载的两个 tgz 逐字节比对，核对 SHA-256 清单及 npm `dist.integrity`；同时确认本次提交和运行对应的两个环境部署均成功。
 - 补记最终结论，但不修改已发布标签或替换工件。
 
 npm 与 GitHub 不是原子发布。若 npm 已接受上传但公开下载暂时 404，**不要再次上传**；先只读确认公开包。确认相同后恢复原失败任务，工作流会核对已有 npm integrity 并跳过上传。不匹配则停止；已有 GitHub Release 不覆盖。

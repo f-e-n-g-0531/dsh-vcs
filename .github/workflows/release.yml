@@ -220,6 +220,7 @@ jobs:
            (inputs.channel == 'both' && needs.npm.result == 'success')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    environment: dsh-vcs-release
     permissions:
       contents: write
     env:

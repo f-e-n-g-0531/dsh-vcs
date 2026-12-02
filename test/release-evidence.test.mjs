@@ -52,7 +52,10 @@ test('workflow only publishes verified candidate and isolates every npm action b
  const [,publish]=npm.split('      - name: Publish exact tarball to npm');
  assert.ok(publish.split('      - name: ')[0].includes('secrets.NPM_AUTOMATION_TOKEN'));
  assert.equal(source.split('secrets.NPM_AUTOMATION_TOKEN').length,2);
- for(const job of [verify,github])assert.doesNotMatch(job,/environment:|NODE_AUTH_TOKEN|registry\.npmjs\.org|npm publish/);
+ assert.doesNotMatch(verify,/environment:/);
+ for(const job of [verify,github])assert.doesNotMatch(job,/NODE_AUTH_TOKEN|registry\.npmjs\.org|npm publish/);
+ assert.match(github,/environment: dsh-vcs-release\s+permissions:\s+contents: write/);
+ assert.equal((source.match(/^    environment:/gm)??[]).length,2);
  assert.match(github,/needs: \[verify, npm\]/);
  assert.ok(github.includes("!cancelled() && needs.verify.result == 'success' &&"));
  assert.ok(github.includes("((inputs.channel == 'github-only' && needs.npm.result == 'skipped') ||"));
