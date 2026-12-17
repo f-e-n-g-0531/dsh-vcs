@@ -24,7 +24,7 @@ const requireHost=createRequire(path.resolve(manifest));
 const {evaluatePluginCompatibility}=await import(pathToFileURL(requireHost.resolve('@deepseek-ai/dsh-app-boot')));
 const vcsManifest=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));
 for(const version of supportedHosts)assert.equal(evaluatePluginCompatibility(vcsManifest,{},version),undefined);
-for(const version of ['0.1.7-rc.1','0.2.0-rc.1','0.2.0-rc.3','0.2.0','0.2.1-rc.1','0.2.1-rc.3','0.2.1-rc.4','0.2.1-rc.6','0.2.1','0.2.2-rc.0','0.2.2-rc.2','0.2.2-rc.4','0.2.2','0.2.3-alpha.1','0.2.3-alpha.3','0.2.3','0.3.0'])assert.ok(evaluatePluginCompatibility(vcsManifest,{},version));
+for(const version of ['0.1.7-rc.1','0.2.0-rc.1','0.2.0-rc.3','0.2.0','0.2.1-rc.1','0.2.1-rc.3','0.2.1-rc.4','0.2.1-rc.6','0.2.1','0.2.2-rc.0','0.2.2-rc.2','0.2.2-rc.4','0.2.2','0.2.3-alpha.1','0.2.3-alpha.5','0.3.0-rc.4','0.2.3','0.3.0'])assert.ok(evaluatePluginCompatibility(vcsManifest,{},version));
 assert.ok(evaluatePluginCompatibility({...vcsManifest,version:'0.4.10',peerDependencies:{'@deepseek-ai/dsh':'0.1.7-rc.2 || 0.2.0-rc.2'}},{},'0.2.1-rc.2'));
 for(const version of supportedHosts)assert.ok(evaluatePluginCompatibility({...vcsManifest,peerDependencies:{'@deepseek-ai/dsh':supportedHosts.filter(v=>v!==version).join(' || ')}},{},version));
 console.log('Actual host peer gate accepts only declared versions; no exemption.');
@@ -39,13 +39,22 @@ const slotsPackage=JSON.parse(await readFile(slotsManifest,'utf8'));
 assert.equal(slotsPackage.name,'@deepseek-ai/dsh-client-ui-slots');
 assert.equal(slotsPackage.version,hostManifest.version);
 rendererDeps.set(slotsPackage.name,await import(pathToFileURL(path.resolve(path.dirname(slotsManifest),slotsPackage.main))));
+// New renderers consume the client bundle. The Node entry no longer exports SlotCore.
+const slotsClient=slotsPackage.exports?.['./client']?.default;
+if(slotsClient){
+ const source=await readFile(path.resolve(path.dirname(slotsManifest),slotsClient),'utf8');
+ vm.runInNewContext(source,{window:{__ModuleLoader__:{load(row){
+  assert.equal(row.id,slotsPackage.name);
+  rendererDeps.set(row.id+'/client',row.factory(name=>{assert.ok(rendererDeps.has(name),name);return rendererDeps.get(name);}));
+ }}},console,queueMicrotask,AbortController});
+}
 let renderer;
 vm.runInNewContext(await readFile(requireHost.resolve('@deepseek-ai/dsh-client-ui-renderer/client'),'utf8'),{window:{__ModuleLoader__:{load(row){renderer=row.factory(name=>{assert.ok(rendererDeps.has(name),name);return rendererDeps.get(name);});}}},console,queueMicrotask,AbortController});
 const {SlotRegistry}=renderer;
 const ctx=new Context(),routes=new Map();
 let cookie='';
 try{
- const splitAuth=hostManifest.version==='0.2.3-alpha.2';
+ const splitAuth=typeof connectionPlugin.ConnectionAuthentication==='function';
  const webServer={host:'127.0.0.1',protocol:'http:',register(route){assert.equal(routes.has(route.path),false);routes.set(route.path,route);return ()=>routes.delete(route.path);}};
  // A root provision hides missing injections in sibling plugin contexts.
  const scopedCarrier=['0.2.2-rc.3','0.2.2-rc.5'].includes(hostManifest.version);

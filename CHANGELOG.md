@@ -1,5 +1,9 @@
 # 变更记录
 
+## 0.11.3 — 兼容 DSH 0.3.0-rc.3
+
+- 新增 DSH 0.2.3-alpha.3、alpha.4、0.3.0-alpha.1 和 rc.1 至 rc.3 的兼容声明。保留原有版本支持，更新登录鉴权、资源访问和界面加载测试。
+
 ## 0.11.2 — 独立记录 GitHub 正式发布部署
 
 - GitHub Release 使用 `dsh-vcs-release` 环境；npm 仍使用 `npm-release`。
